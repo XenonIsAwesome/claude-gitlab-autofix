@@ -941,6 +941,7 @@ function eventKey(e) {
       return `approvals:${e.detail}`;
   }
 }
+var isOneShot = (e) => e.type === "comment" || e.type === "pipeline-failed" || e.type === "ended";
 var quote = (s) => s.split("\n").map((l) => `> ${l}`).join("\n");
 function describeEvent(e, n) {
   switch (e.type) {
@@ -1031,7 +1032,7 @@ var Deliverer = class {
     const queued = new Set(queue.map(eventKey));
     for (const e of events) {
       const k = eventKey(e);
-      if (seen.has(k) || queued.has(k)) continue;
+      if (isOneShot(e) && seen.has(k) || queued.has(k)) continue;
       queue.push(e);
       queued.add(k);
     }
@@ -1059,7 +1060,7 @@ var Deliverer = class {
         const text = buildMessage({ mr, events, checkout: this.deps.checkout(mr.key), maxAttempts: this.deps.maxAttempts() });
         delete st.pending[id];
         const log = st.delivered[id] ??= [];
-        for (const e of events) log.push(eventKey(e));
+        for (const e of events) if (isOneShot(e)) log.push(eventKey(e));
         if (log.length > KEEP_DELIVERED) log.splice(0, log.length - KEEP_DELIVERED);
         await st.save();
         this.deps.notice(noticeLine(mr, events));

@@ -95,3 +95,12 @@ test('R8.2 state round-trips through persistence; R1.2 several MRs coexist', asy
   assert.equal(r.find('nstd/y!1')?.key.project, 'nstd/y')
   assert.equal(r.find('y!1')?.key.project, 'nstd/y')
 })
+
+test('R3.7 conflicts and approval changes that recur are delivered again', async () => {
+  const { d, mr, sent } = await setup()
+  const conflict: MrEvent = { type: 'conflict', status: 'cannot_be_merged' }
+  const approved: MrEvent = { type: 'approvals', detail: 'approved by carol' }
+  await d.enqueue(mr.key, [conflict, approved])
+  await d.enqueue(mr.key, [conflict, approved])
+  assert.equal(sent.length, 2)
+})

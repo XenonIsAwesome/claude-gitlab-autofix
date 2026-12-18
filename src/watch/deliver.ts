@@ -21,6 +21,11 @@ export function eventKey(e: MrEvent): string {
   }
 }
 
+/** Notes and pipelines carry ids, so their keys identify one occurrence for good. Conflicts and approval changes
+ *  can legitimately recur (the cursors already fire them once per transition), so they are only de-duplicated
+ *  against the pending queue, never against what was delivered before. */
+const isOneShot = (e: MrEvent): boolean => e.type === 'comment' || e.type === 'pipeline-failed' || e.type === 'ended'
+
 const quote = (s: string): string => s.split('\n').map(l => `> ${l}`).join('\n')
 
 function describeEvent(e: MrEvent, n: number): string {
@@ -136,7 +141,7 @@ export class Deliverer {
     const queued = new Set(queue.map(eventKey))
     for (const e of events) {
       const k = eventKey(e)
-      if (seen.has(k) || queued.has(k)) continue
+      if ((isOneShot(e) && seen.has(k)) || queued.has(k)) continue
       queue.push(e)
       queued.add(k)
     }
@@ -166,7 +171,7 @@ export class Deliverer {
         const text = buildMessage({ mr, events, checkout: this.deps.checkout(mr.key), maxAttempts: this.deps.maxAttempts() })
         delete st.pending[id]
         const log = (st.delivered[id] ??= [])
-        for (const e of events) log.push(eventKey(e))
+        for (const e of events) if (isOneShot(e)) log.push(eventKey(e))
         if (log.length > KEEP_DELIVERED) log.splice(0, log.length - KEEP_DELIVERED)
         await st.save()
         this.deps.notice(noticeLine(mr, events))
