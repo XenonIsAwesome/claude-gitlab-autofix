@@ -15,7 +15,8 @@ cleanup() {
   tmux kill-session -t "$SESSION" 2>/dev/null || true
   [ -n "${XTERM_PID:-}" ] && kill "$XTERM_PID" 2>/dev/null || true
   [ -n "${STACK_PID:-}" ] && kill "$STACK_PID" 2>/dev/null || true
-  rm -rf "$WORK"
+  sleep 1
+  rm -rf "$WORK" 2>/dev/null || true
 }
 trap cleanup EXIT
 
