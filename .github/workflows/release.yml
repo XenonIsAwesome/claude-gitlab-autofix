@@ -1,0 +1,37 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  tests:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Versions agree with the tag and the committed bundle matches a fresh build
+        run: node scripts/release.mjs check --bundle --tag "$GITHUB_REF_NAME"
+      - name: Build the zip
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          mkdir -p dist
+          zip -r "dist/gitlab-autofix-$v.zip" .claude-plugin/plugin.json hooks/hooks.json hooks/register.js README.md LICENSE CHANGELOG.md
+          unzip -l "dist/gitlab-autofix-$v.zip"
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" "dist/gitlab-autofix-$v.zip" --title "gitlab-autofix $v" --notes-file <(awk -v v="$v" '$0 ~ "^## \\[?"v {f=1; next} /^## /{f=0} f' CHANGELOG.md)

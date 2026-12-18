@@ -1,0 +1,92 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_call:
+
+jobs:
+  unit:
+    name: lint, types, unit, bundle (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - name: Mock-GitLab integration tests (no Docker)
+        if: runner.os != 'Windows'
+        run: npm run test:integration
+      - run: npm run release:check -- --bundle
+
+  plugin:
+    name: claude plugin validate + test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm i -g @anthropic-ai/claude-code
+      - run: claude plugin validate .
+      - run: claude plugin test .
+
+  gitlab-ce:
+    name: GitLab CE ${{ matrix.tag }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        tag: ['16.0.10-ce.0', '17.5.5-ce.0', 'latest']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Start GitLab CE
+        run: |
+          eval "$(scripts/gitlab-ce.sh up '${{ matrix.tag }}')"
+          echo "GITLAB_CE_URL=$GITLAB_CE_URL" >> "$GITHUB_ENV"
+          echo "GITLAB_CE_TOKEN=$GITLAB_CE_TOKEN" >> "$GITHUB_ENV"
+      - name: Integration tests against GitLab CE
+        run: npm run test:integration
+      - name: GitLab logs on failure
+        if: failure()
+        run: docker logs --tail 200 gla-gitlab || true
+      - name: Stop GitLab CE
+        if: always()
+        run: scripts/gitlab-ce.sh down
+
+  terminal-e2e:
+    name: terminal end-to-end (mock model, Xvfb)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: sudo apt-get update && sudo apt-get install -y xvfb xterm tmux imagemagick x11-apps
+      - run: npm i -g @anthropic-ai/claude-code
+      - run: xvfb-run -a bash scripts/e2e-terminal.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-screens
+          path: docs/screens/

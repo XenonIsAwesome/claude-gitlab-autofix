@@ -1,0 +1,47 @@
+{
+  "name": "gitlab-autofix",
+  "version": "0.1.0",
+  "description": "GitLab merge request autofix: watches MRs and wakes Claude on comments, failed pipelines, conflicts, approvals and merge/close.",
+  "userConfig": {
+    "hosts": {
+      "type": "string",
+      "title": "GitLab hosts",
+      "description": "One entry per host: URL followed by optional key=value words, e.g. https://gitlab.example.com auth=oauth client=APPID ca=/etc/ssl/corp.pem token_env=GITLAB_TOKEN insecure=false. auth is auto|token|glab|oauth (default auto). Hosts not listed are auto-detected from the git remote.",
+      "multiple": true,
+      "required": false
+    },
+    "pollIntervalSeconds": {
+      "type": "number",
+      "title": "Poll interval (seconds)",
+      "description": "How often GitLab is polled. Minimum 10.",
+      "default": 30,
+      "min": 10
+    },
+    "maxFixAttempts": {
+      "type": "number",
+      "title": "Fix attempts per failure",
+      "description": "After this many wake-ups for the same failure the agent is no longer woken for it.",
+      "default": 3,
+      "min": 1
+    },
+    "logTailLines": {
+      "type": "number",
+      "title": "Job log tail lines",
+      "description": "Lines of each failed job's log included in a failure event.",
+      "default": 200,
+      "min": 10
+    },
+    "pathMap": {
+      "type": "string",
+      "title": "Project to checkout map",
+      "description": "One entry per project: group/project=/absolute/path/to/checkout. Used when an MR belongs to another project than the session's directory.",
+      "multiple": true,
+      "required": false
+    }
+  },
+  "author": {
+    "name": "XenonIsAwesome"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/XenonIsAwesome/claude-gitlab-autofix"
+}

@@ -1,0 +1,21 @@
+{
+  "name": "claude-gitlab-autofix",
+  "version": "0.1.0",
+  "private": true,
+  "description": "GitLab merge request autofix mod for Claude Code",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "lint": "node scripts/lint.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test --experimental-strip-types \"test/unit/*.spec.ts\"",
+    "test:integration": "node --test --experimental-strip-types --test-concurrency=1 \"test/integration/*.spec.ts\"",
+    "release:check": "node scripts/release.mjs check",
+    "release:set": "node scripts/release.mjs set"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "typescript": "^5.6.0",
+    "@types/node": "^22.0.0"
+  }
+}

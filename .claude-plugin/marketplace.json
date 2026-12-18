@@ -1,0 +1,12 @@
+{
+  "name": "gitlab-autofix-marketplace",
+  "owner": { "name": "XenonIsAwesome" },
+  "plugins": [
+    {
+      "name": "gitlab-autofix",
+      "source": "./",
+      "version": "0.1.0",
+      "description": "GitLab merge request autofix for Claude Code: wakes the agent on MR comments, failed pipelines, conflicts, approvals and merge/close."
+    }
+  ]
+}
