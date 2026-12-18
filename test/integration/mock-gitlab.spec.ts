@@ -65,6 +65,8 @@ test('R3 + R2.4 each event type is delivered exactly once; a restart does not re
 
     mr.has_conflicts = true
     await h.svc.tick()
+    assert.equal(h.sent.length, 2, 'first sighting is not reported')
+    await h.svc.tick()
     assert.equal(h.sent.length, 3)
     assert.match(h.sent[2]!, /merge conflicts/)
     await h.svc.tick()

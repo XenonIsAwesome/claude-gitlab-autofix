@@ -737,11 +737,15 @@ function computeEvents(prev, snap, opts) {
       }
     }
     const cs = conflictState(mr);
-    if (cs !== "checking") {
-      if (cs === "conflict" && (first || c.mergeStatus !== "conflict")) {
+    if (cs === "conflict") {
+      if (c.mergeStatus === "conflict?") {
         events.push({ type: "conflict", status: mr.detailed_merge_status ?? mr.merge_status ?? "has_conflicts" });
+        c.mergeStatus = "conflict";
+      } else if (c.mergeStatus !== "conflict") {
+        c.mergeStatus = "conflict?";
       }
-      c.mergeStatus = cs;
+    } else if (cs === "ok") {
+      c.mergeStatus = "ok";
     }
     const sig = approvalSig(snap.approvals);
     if (sig !== null) {

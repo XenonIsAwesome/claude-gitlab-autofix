@@ -153,11 +153,17 @@ export function computeEvents(prev: WatchedMr, snap: Snapshot, opts: ComputeOpti
 
     // ---- conflicts ----
     const cs = conflictState(mr)
-    if (cs !== 'checking') {
-      if (cs === 'conflict' && (first || c.mergeStatus !== 'conflict')) {
+    if (cs === 'conflict') {
+      // GitLab can report a transient conflict right after an MR is created or its target moves, so a conflict
+      // must be seen on two consecutive polls ('conflict?' marks the first) before it is reported.
+      if (c.mergeStatus === 'conflict?') {
         events.push({ type: 'conflict', status: mr.detailed_merge_status ?? mr.merge_status ?? 'has_conflicts' })
+        c.mergeStatus = 'conflict'
+      } else if (c.mergeStatus !== 'conflict') {
+        c.mergeStatus = 'conflict?'
       }
-      c.mergeStatus = cs
+    } else if (cs === 'ok') {
+      c.mergeStatus = 'ok'
     }
 
     // ---- approvals ----
