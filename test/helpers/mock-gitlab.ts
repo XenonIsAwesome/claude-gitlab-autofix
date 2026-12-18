@@ -18,6 +18,7 @@ export class MockGitLab {
   server!: http.Server | https.Server
   prefix: string
   token = 'mock-token'
+  scopes = ['api']
   projects = new Map<string, { id: number; mrs: Mr[] }>()
   nextId = 1000
   requests: { method: string; path: string; headers: http.IncomingHttpHeaders; body: string }[] = []
@@ -124,7 +125,7 @@ export class MockGitLab {
     const authOk = req.headers['private-token'] === this.token || bearer === this.token || this.oauth.access.has(bearer)
     if (!authOk) return this.send(res, 401, { message: '401 Unauthorized' })
     if (p === '/user') return this.send(res, 200, { id: 1, username: 'bot' })
-    if (p === '/personal_access_tokens/self') return this.send(res, 200, { name: 't', scopes: ['api'] })
+    if (p === '/personal_access_tokens/self') return this.send(res, 200, { name: 't', scopes: this.scopes })
     const m = /^\/projects\/([^/]+)(\/.*)?$/.exec(p)
     if (!m) return this.send(res, 404, {})
     const proj = this.projects.get(decodeURIComponent(m[1]!))

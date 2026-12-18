@@ -319,3 +319,43 @@ test('R6.2 OAuth PKCE: login through the loopback redirect, token stored, refres
     await gl.stop()
   }
 })
+
+test('R6.1 glab login: the token is taken from the glab CLI (fake glab on PATH)', async () => {
+  const gl = await new MockGitLab({ token: 'glab-held-token-123456' }).start()
+  try {
+    gl.createMr('g/p', 'feat')
+    const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gla-bin-'))
+    fs.writeFileSync(path.join(bin, 'glab'), '#!/bin/sh\nif [ "$1 $2 $3" = "config get token" ]; then echo glab-held-token-123456; exit 0; fi\nexit 1\n', { mode: 0o755 })
+    const run = (argv: string[], o: { cwd?: string; stdin?: string; timeoutMs?: number } = {}) => nodeRun(argv, { ...o, env: { PATH: `${bin}:${process.env.PATH}` } })
+    const h = await makeHarness({ hostSpec: `${gl.url} auth=glab`, hostOverride: { run } })
+    h.svc.cwdProject = { host: gl.url, project: 'g/p' }
+    assert.ok((await h.svc.watch('g/p!1', { autofix: false })).ok)
+    assert.match(await h.svc.doctor(), /auth in use: glab/)
+  } finally {
+    await gl.stop()
+  }
+})
+
+test('failure cases: a token with too few scopes is called out by doctor; a force-pushed branch does not break polling', async () => {
+  const gl = await new MockGitLab().start()
+  try {
+    gl.scopes = ['read_api']
+    const mr = gl.createMr('g/p', 'feat')
+    const h = await makeHarness({ hostSpec: spec(gl), env })
+    h.svc.cwdProject = { host: gl.url, project: 'g/p' }
+    await h.svc.watch('g/p!1', { autofix: true })
+    assert.match(await h.svc.doctor(), /token scopes: read_api\s+<- needs "api"/)
+    await h.svc.tick()
+    // Force push: the head moves to an unrelated commit and the old pipeline disappears.
+    mr.pipelines.length = 0
+    gl.pushCommit(mr, 'rewritten history')
+    await h.svc.tick()
+    assert.equal(h.sent.length, 0)
+    gl.addPipeline(mr, 'failed', [{ name: 'unit', trace: 'after force push' }])
+    await h.svc.tick()
+    assert.equal(h.sent.length, 1)
+    assert.match(h.sent[0]!, /after force push/)
+  } finally {
+    await gl.stop()
+  }
+})
